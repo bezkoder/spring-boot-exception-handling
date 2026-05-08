@@ -1,11 +1,12 @@
 package com.bezkoder.spring.exhandling.controller;
 
-import java.util.ArrayList;
 import java.util.List;
 
-import org.springframework.beans.factory.annotation.Autowired;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -19,81 +20,89 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.bezkoder.spring.exhandling.exception.ResourceNotFoundException;
 import com.bezkoder.spring.exhandling.model.Tutorial;
-import com.bezkoder.spring.exhandling.repository.TutorialRepository;
+import com.bezkoder.spring.exhandling.service.TutorialService;
 
 @CrossOrigin(origins = "http://localhost:8081")
 @RestController
-@RequestMapping("/api")
+@RequestMapping("/api/v1/")
 public class TutorialController {
 
-  @Autowired
-  TutorialRepository tutorialRepository;
+	private final static Logger log = LoggerFactory.getLogger(TutorialController.class);
 
-  @GetMapping("/tutorials")
-  public ResponseEntity<List<Tutorial>> getAllTutorials(@RequestParam(required = false) String title) {
-    List<Tutorial> tutorials = new ArrayList<Tutorial>();
+	TutorialService tutorialService;
 
-    if (title == null)
-      tutorialRepository.findAll().forEach(tutorials::add);
-    else
-      tutorialRepository.findByTitleContaining(title).forEach(tutorials::add);
+	TutorialController(TutorialService tutorialService) {
+		this.tutorialService = tutorialService;
+	}
 
-    if (tutorials.isEmpty()) {
-      return new ResponseEntity<>(HttpStatus.NO_CONTENT);
-    }
+	@GetMapping("/tutorials")
+	public ResponseEntity<List<Tutorial>> getAllTutorials(@RequestParam(required = false) String title) {
+		log.info("getAllTutorials");
+		List<Tutorial> tutorials = tutorialService.gettotorialsList(title);
 
-    return new ResponseEntity<>(tutorials, HttpStatus.OK);
-  }
+		if (tutorials.isEmpty()) {
+			return new ResponseEntity<>(HttpStatus.NO_CONTENT);
+		}
+		log.info("getAllTutorials finished");
+		return new ResponseEntity<>(tutorials, HttpStatus.OK);
+	}
 
-  @GetMapping("/tutorials/{id}")
-  public ResponseEntity<Tutorial> getTutorialById(@PathVariable("id") long id) {
-    Tutorial tutorial = tutorialRepository.findById(id)
-        .orElseThrow(() -> new ResourceNotFoundException("Not found Tutorial with id = " + id));
+	@GetMapping("/tutorials/{id}")
+	public ResponseEntity<Tutorial> getTutorialById(@PathVariable("id") long id) {
+		log.info("getTutorialById");
+		Tutorial tutorial = tutorialService.findById(id)
+				.orElseThrow(() -> new ResourceNotFoundException("Not found Tutorial with id = " + id));
+		log.info("getTutorialById ended");
+		return new ResponseEntity<>(tutorial, HttpStatus.OK);
+	}
 
-    return new ResponseEntity<>(tutorial, HttpStatus.OK);
-  }
+	@PostMapping("/tutorials")
+	public ResponseEntity<Tutorial> createTutorial(@Validated @RequestBody Tutorial tutorial) {
+		log.info("createTutorial");
+		Tutorial _tutorial = tutorialService
+				.createTutorial(new Tutorial(null, tutorial.getTitle(), tutorial.getDescription(), false));
+		
+		
+		log.info("createTutorial ended");
+		return new ResponseEntity<>(_tutorial, HttpStatus.CREATED);
+	}
 
-  @PostMapping("/tutorials")
-  public ResponseEntity<Tutorial> createTutorial(@RequestBody Tutorial tutorial) {
-    Tutorial _tutorial = tutorialRepository.save(new Tutorial(tutorial.getTitle(), tutorial.getDescription(), false));
-    return new ResponseEntity<>(_tutorial, HttpStatus.CREATED);
-  }
+	@PutMapping("/tutorials/{id}")
+	public ResponseEntity<Tutorial> updateTutorial(@PathVariable("id") long id, @RequestBody Tutorial tutorial) {
+		log.info("updateTutorial");
+		Tutorial _tutorial = tutorialService.updateTutorial(tutorial);
+		log.info("updateTutorial Ended");
+		return new ResponseEntity<>(_tutorial, HttpStatus.OK);
+	}
 
-  @PutMapping("/tutorials/{id}")
-  public ResponseEntity<Tutorial> updateTutorial(@PathVariable("id") long id, @RequestBody Tutorial tutorial) {
-    Tutorial _tutorial = tutorialRepository.findById(id)
-        .orElseThrow(() -> new ResourceNotFoundException("Not found Tutorial with id = " + id));
+	@DeleteMapping("/tutorials/{id}")
+	public ResponseEntity<HttpStatus> deleteTutorial(@PathVariable("id") Long id) {
 
-    _tutorial.setTitle(tutorial.getTitle());
-    _tutorial.setDescription(tutorial.getDescription());
-    _tutorial.setPublished(tutorial.isPublished());
+		log.info("deleteTutorial");
+		tutorialService.deleteTutorial(id);
+		log.info("deleteTutorial ended");
 
-    return new ResponseEntity<>(tutorialRepository.save(_tutorial), HttpStatus.OK);
-  }
+		return new ResponseEntity<>(HttpStatus.NO_CONTENT);
+	}
 
-  @DeleteMapping("/tutorials/{id}")
-  public ResponseEntity<HttpStatus> deleteTutorial(@PathVariable("id") long id) {
-    tutorialRepository.deleteById(id);
+	@DeleteMapping("/tutorials")
+	public ResponseEntity<HttpStatus> deleteAllTutorials() {
+		log.info("deleteAllTutorials");
+		tutorialService.deleteAllTutorials();
+		log.info("deleteAllTutorials ended");
+		return new ResponseEntity<>(HttpStatus.NO_CONTENT);
+	}
 
-    return new ResponseEntity<>(HttpStatus.NO_CONTENT);
-  }
+	@GetMapping("/tutorials/published")
+	public ResponseEntity<List<Tutorial>> findByPublished() {
+		log.info("findByPublished");
+		List<Tutorial> tutorials = tutorialService.findPublishedTutorials();
 
-  @DeleteMapping("/tutorials")
-  public ResponseEntity<HttpStatus> deleteAllTutorials() {
-    tutorialRepository.deleteAll();
-
-    return new ResponseEntity<>(HttpStatus.NO_CONTENT);
-  }
-
-  @GetMapping("/tutorials/published")
-  public ResponseEntity<List<Tutorial>> findByPublished() {
-    List<Tutorial> tutorials = tutorialRepository.findByPublished(true);
-
-    if (tutorials.isEmpty()) {
-      return new ResponseEntity<>(HttpStatus.NO_CONTENT);
-    }
-
-    return new ResponseEntity<>(tutorials, HttpStatus.OK);
-  }
+		if (tutorials.isEmpty()) {
+			return new ResponseEntity<>(HttpStatus.NO_CONTENT);
+		}
+		log.info("findByPublished ended");
+		return new ResponseEntity<>(tutorials, HttpStatus.OK);
+	}
 
 }
